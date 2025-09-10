@@ -1,0 +1,91 @@
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
+
+const int ONBOARD_LED = 2;
+
+#define SERVICE_UUID        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+#define CHARACTERISTIC_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
+
+int blinksToDo = 0;
+int blinkDuration = 0;
+unsigned long lastBlinkTime = 0;
+bool ledState = LOW;
+
+class MyCallbacks: public BLECharacteristicCallbacks {
+    void onWrite(BLECharacteristic *pCharacteristic) {
+      String value = pCharacteristic->getValue();
+
+      if (value.length() > 0) {
+        char cmd = value[0];
+        Serial.print("Raw command received: ");
+        Serial.println(value);
+
+        switch(cmd) {
+          case 'F':
+            blinksToDo = 1; blinkDuration = 500;
+            break;
+          case 'B':
+            blinksToDo = 2; blinkDuration = 250;
+            break;
+          case 'L':
+            blinksToDo = 3; blinkDuration = 100;
+            break;
+          case 'R':
+            blinksToDo = 4; blinkDuration = 100;
+            break;
+          case 'S':
+            blinksToDo = 0; // Cancel any blinks
+            digitalWrite(ONBOARD_LED, LOW);
+            break;
+          case 'H':
+            blinksToDo = 0; // Cancel any blinks
+            digitalWrite(ONBOARD_LED, HIGH);
+            break;
+          case 'Q':
+            blinksToDo = 0; // Cancel any blinks
+            digitalWrite(ONBOARD_LED, LOW);
+            break;
+          case 'V':
+            blinksToDo = 1; blinkDuration = 50;
+            break;
+        }
+      }
+    }
+};
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(ONBOARD_LED, OUTPUT);
+
+  Serial.println("Starting BLE Server...");
+  BLEDevice::init("ESP32_Wheelchair_Control");
+  BLEServer *pServer = BLEDevice::createServer();
+  BLEService *pService = pServer->createService(SERVICE_UUID);
+  
+  BLECharacteristic *pCharacteristic = pService->createCharacteristic(
+                                         CHARACTERISTIC_UUID,
+                                         BLECharacteristic::PROPERTY_WRITE
+                                       );
+  pCharacteristic->setCallbacks(new MyCallbacks());
+  
+  pService->start();
+  BLEAdvertising *pAdvertising = pServer->getAdvertising();
+  pAdvertising->start();
+  Serial.println("BLE Server is running. Ready to connect!");
+}
+
+void loop() {
+  if (blinksToDo > 0) {
+    if (millis() - lastBlinkTime > blinkDuration) {
+      lastBlinkTime = millis(); // Reset the timer
+      ledState = !ledState; // Flip the LED state
+      digitalWrite(ONBOARD_LED, ledState);
+
+      if (ledState == LOW) {
+        blinksToDo--;
+      }
+    }
+  }
+}

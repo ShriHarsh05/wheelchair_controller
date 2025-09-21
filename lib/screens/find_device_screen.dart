@@ -46,11 +46,21 @@ class _FindDevicesScreenState extends State<FindDevicesScreen> {
               return ListTile(
                 title: Text(deviceName),
                 subtitle: Text(r.device.remoteId.toString()),
-                onTap: () {
-                  r.device.connect();
-                  Navigator.of(context).push(MaterialPageRoute(builder: (context) {
-                    return ControlScreen(device: r.device);
-                  }));
+                onTap: () async {
+                  try {
+                    await FlutterBluePlus.stopScan();
+                    await r.device.connect();
+                  }
+                  catch (e) {
+                    print("Connection Failed: $e");
+                    return; // Don't navigate if connection fails
+                  }
+                  if (context.mounted)
+                  {
+                    Navigator.of(context).push(MaterialPageRoute(builder: (context) {
+                      return ControlScreen(device: r.device);
+                    }));
+                  }
                 },
               );
             },
